@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Rock Paper Scissors - Q-Learning</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+            background: #101426;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game {
+            width: 100%;
+            max-width: 760px;
+            background: #1b2138;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 10px 35px #0005;
+        }
+
+        h1 { color: #a99bff; margin-bottom: 10px; }
+        .subtitle { color: #c3c7da; line-height: 1.5; }
+
+        .scores {
+            display: flex;
+            gap: 10px;
+            margin: 25px 0;
+        }
+
+        .score-card {
+            flex: 1;
+            background: #292f4b;
+            padding: 15px 5px;
+            border-radius: 12px;
+        }
+
+        .score-card h3 { font-size: 14px; color: #c3c7da; }
+        .score-card p { font-size: 28px; font-weight: bold; margin: 10px 0 0; }
+
+        .choices {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 25px 0;
+        }
+
+        .choice {
+            flex: 1;
+            max-width: 150px;
+            padding: 18px 5px;
+            border: 2px solid #555d80;
+            border-radius: 15px;
+            background: #292f4b;
+            color: white;
+            cursor: pointer;
+            font-size: 17px;
+            transition: 0.2s;
+        }
+
+        .choice:hover { background: #5143a6; transform: translateY(-4px); }
+        .emoji { display: block; font-size: 40px; margin-bottom: 8px; }
+
+        #result {
+            background: #292f4b;
+            padding: 18px;
+            border-radius: 12px;
+            line-height: 1.7;
+            margin: 20px 0;
+        }
+
+        .ai-box {
+            text-align: left;
+            background: #292f4b;
+            padding: 18px;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+
+        .ai-box h3 { color: #a99bff; margin-top: 0; }
+        #history { padding-left: 20px; line-height: 1.8; color: #d7d9e8; }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .stat {
+            background: #1b2138;
+            border-radius: 9px;
+            padding: 10px;
+        }
+
+        .stat-label { display: block; color: #bfc4dc; font-size: 12px; margin-bottom: 5px; }
+        .stat-value { font-weight: bold; overflow-wrap: anywhere; }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+        th, td { padding: 8px 6px; border-bottom: 1px solid #454d6d; text-align: center; }
+        th { color: #c5bcff; }
+        td:first-child, th:first-child { text-align: left; white-space: nowrap; }
+
+        .reset {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            background: #7867f7;
+            color: white;
+            font-size: 15px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .reset:hover { background: #9588ff; }
+
+        .note { color: #bfc4dc; font-size: 13px; line-height: 1.5; }
+
+        @media (max-width: 450px) {
+            .game { padding: 18px; }
+            .choice { font-size: 14px; }
+            .emoji { font-size: 32px; }
+            .score-card h3 { font-size: 11px; }
+            .stats { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="game">
+        <h1>🤖 AI Battle Arena</h1>
+        <p class="subtitle">
+            Play Rock Paper Scissors against an AI that learns through
+            Q-Learning reinforcement learning.
+        </p>
+
+        <section class="scores">
+            <div class="score-card">
+                <h3>YOUR WINS</h3>
+                <p id="playerScore">0</p>
+            </div>
+            <div class="score-card">
+                <h3>DRAWS</h3>
+                <p id="drawScore">0</p>
+            </div>
+            <div class="score-card">
+                <h3>AI WINS</h3>
+                <p id="aiScore">0</p>
+            </div>
+        </section>
+
+        <h2>Choose your move</h2>
+        <div class="choices">
+            <button class="choice" onclick="play('rock')">
+                <span class="emoji">✊</span>Rock
+            </button>
+            <button class="choice" onclick="play('paper')">
+                <span class="emoji">✋</span>Paper
+            </button>
+            <button class="choice" onclick="play('scissors')">
+                <span class="emoji">✌️</span>Scissors
+            </button>
+        </div>
+
+        <div id="result" aria-live="polite">Make your first move to begin!</div>
+
+        <section class="ai-box">
+            <h3>🧠 AI Learning Center</h3>
+            <p id="prediction">Current state: Waiting for two player moves</p>
+            <p id="learned">Moves observed: 0</p>
+            <div class="stats">
+                <div class="stat">
+                    <span class="stat-label">Exploration (epsilon)</span>
+                    <span class="stat-value" id="epsilonValue">1.000</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Q-learning updates</span>
+                    <span class="stat-value" id="updateCount">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Last AI decision</span>
+                    <span class="stat-value" id="decisionType">Not started</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Last reward</span>
+                    <span class="stat-value" id="lastReward">—</span>
+                </div>
+            </div>
+            <p class="note">
+                Exploration means trying moves to gather experience. Exploitation
+                means choosing the move with the highest learned Q-value.
+            </p>
+        </section>
+
+        <section class="ai-box">
+            <h3>📊 Q-Table (Live Learning)</h3>
+            <p class="note">Each row is a state made from the player's previous two moves. The columns show the AI's action values.</p>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>State</th>
+                            <th>Rock</th>
+                            <th>Paper</th>
+                            <th>Scissors</th>
+                        </tr>
+                    </thead>
+                    <tbody id="qTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="ai-box">
+            <h3>📜 Match History</h3>
+            <ol id="history">
+                <li>Your matches will appear here.</li>
+            </ol>
+        </section>
+
+        <button class="reset" onclick="resetGame()">Reset Game & Learning</button>
+    </main>
+
+    <script>
+        // =====================================
+        // 1. GAME VARIABLES
+        // =====================================
+
+        let playerScore = 0;
+        let aiScore = 0;
+        let drawScore = 0;
+
+        const MOVES = ["rock", "paper", "scissors"];
+        let playerHistory = [];
+
+        // =====================================
+        // 2. Q-LEARNING PARAMETERS
+        // =====================================
+
+        const learningRate = 0.1;       // Alpha
+        const discountFactor = 0.9;     // Gamma
+        let epsilon = 1.0;              // Exploration probability
+        const epsilonDecay = 0.995;
+        const minimumEpsilon = 0.05;
+
+        let qTable = {};
+        let learningUpdates = 0;
+
+        // Create 3 x 3 = 9 states, each with 3 possible AI actions.
+        function initializeQTable() {
+            qTable = {};
+
+            for (const firstMove of MOVES) {
+                for (const secondMove of MOVES) {
+                    const state = `${firstMove}_${secondMove}`;
+
+                    qTable[state] = {
+                        rock: 0,
+                        paper: 0,
+                        scissors: 0
+                    };
+                }
+            }
+        }
+
+        // =====================================
+        // 3. STATE REPRESENTATION
+        // =====================================
+
+        function getState(history) {
+            if (history.length < 2) {
+                return null;
+            }
+
+            const lastTwoMoves = history.slice(-2);
+            return `${lastTwoMoves[0]}_${lastTwoMoves[1]}`;
+        }
+
+        // =====================================
+        // 4. EPSILON-GREEDY ACTION SELECTION
+        // =====================================
+
+        function chooseAction(state) {
+            // No state is available during the first two rounds.
+            if (state === null) {
+                return {
+                    action: randomMove(),
+                    decision: "Random (not enough history)"
+                };
+            }
+
+            // Explore: choose a random action with probability epsilon.
+            if (Math.random() < epsilon) {
+                return {
+                    action: randomMove(),
+                    decision: "Exploration"
+                };
+            }
+
+            // Exploit: choose an action with the highest Q-value.
+            const actionValues = qTable[state];
+            const highestValue = Math.max(...Object.values(actionValues));
+
+            // If multiple actions tie, choose randomly among them.
+            const bestActions = MOVES.filter(
+                move => actionValues[move] === highestValue
+            );
+
+            return {
+                action: bestActions[
+                    Math.floor(Math.random() * bestActions.length)
+                ],
+                decision: "Exploitation"
+            };
+        }
+
+        function randomMove() {
+            return MOVES[Math.floor(Math.random() * MOVES.length)];
+        }
+
+        // =====================================
+        // 5. REWARD CALCULATION
+        // =====================================
+
+        function calculateReward(playerMove, aiMove) {
+            if (playerMove === aiMove) {
+                return 0;
+            }
+
+            const aiWins =
+                (aiMove === "rock" && playerMove === "scissors") ||
+                (aiMove === "paper" && playerMove === "rock") ||
+                (aiMove === "scissors" && playerMove === "paper");
+
+            return aiWins ? 1 : -1;
+        }
+
+        // =====================================
+        // 6. Q-LEARNING UPDATE RULE
+        // =====================================
+
+        function updateQValue(state, action, reward, nextState) {
+            const currentQ = qTable[state][action];
+
+            const nextMaxQ = Math.max(
+                ...Object.values(qTable[nextState])
+            );
+
+            // Q(s,a) = Q(s,a) + alpha * [reward + gamma * maxQ(s',a') - Q(s,a)]
+            const newQ = currentQ + learningRate * (
+                reward + discountFactor * nextMaxQ - currentQ
+            );
+
+            qTable[state][action] = newQ;
+            learningUpdates++;
+
+            // Decay exploration after a learning update.
+            epsilon = Math.max(
+                minimumEpsilon,
+                epsilon * epsilonDecay
+            );
+
+            return { currentQ, nextMaxQ, newQ };
+        }
+
+        // =====================================
+        // 7. PLAY ONE ROUND
+        // =====================================
+
+        function play(playerMove) {
+            // A. Read the state using only moves from previous rounds.
+            const state = getState(playerHistory);
+
+            // B. AI chooses its action before seeing this round's player move.
+            const choice = chooseAction(state);
+            const aiMove = choice.action;
+
+            // C. Compare moves and calculate reward.
+            const reward = calculateReward(playerMove, aiMove);
+
+            let message;
+
+            if (reward === 1) {
+                aiScore++;
+                message = "🤖 AI wins this round!";
+            } else if (reward === -1) {
+                playerScore++;
+                message = "🎉 You win this round!";
+            } else {
+                drawScore++;
+                message = "It's a draw!";
+            }
+
+            // D. Add the player's move, then calculate the next state.
+            playerHistory.push(playerMove);
+            const nextState = getState(playerHistory);
+
+            // E. Update Q(s,a) once a valid current and next state exist.
+            let updateDetails = null;
+
+            if (state !== null && nextState !== null) {
+                updateDetails = updateQValue(
+                    state,
+                    aiMove,
+                    reward,
+                    nextState
+                );
+            }
+
+            // F. Update the visible interface.
+            updateScoreboard();
+
+            document.getElementById("result").innerHTML =
+                "You chose: " + playerMove.toUpperCase() +
+                "<br>AI chose: " + aiMove.toUpperCase() +
+                "<br><strong>" + message + "</strong>";
+
+            document.getElementById("prediction").textContent =
+                "Current state: " +
+                (nextState ? nextState.replace("_", " → ") : "Waiting for two moves");
+
+            document.getElementById("learned").textContent =
+                "Moves observed: " + playerHistory.length;
+
+            document.getElementById("epsilonValue").textContent =
+                epsilon.toFixed(3);
+
+            document.getElementById("updateCount").textContent =
+                learningUpdates;
+
+            document.getElementById("decisionType").textContent =
+                choice.decision;
+
+            document.getElementById("lastReward").textContent =
+                reward > 0 ? "+1 (AI win)" :
+                reward < 0 ? "-1 (AI loss)" : "0 (Draw)";
+
+            addToMatchHistory(playerMove, aiMove, message);
+
+            renderQTable();
+
+            // G. Log the learning process for debugging and demonstration.
+            console.log("Current state:", state);
+            console.log("Player move:", playerMove);
+            console.log("AI action:", aiMove);
+            console.log("Decision:", choice.decision);
+            console.log("Reward:", reward);
+            console.log("Next state:", nextState);
+            console.log("Q update:", updateDetails);
+            console.log("Epsilon:", epsilon);
+            console.log("Q-table:", qTable);
+        }
+
+        // =====================================
+        // 8. UPDATE SCOREBOARD AND HISTORY
+        // =====================================
+
+        function updateScoreboard() {
+            document.getElementById("playerScore").textContent = playerScore;
+            document.getElementById("aiScore").textContent = aiScore;
+            document.getElementById("drawScore").textContent = drawScore;
+        }
+
+        function addToMatchHistory(playerMove, aiMove, message) {
+            const historyList = document.getElementById("history");
+
+            if (playerHistory.length === 1) {
+                historyList.innerHTML = "";
+            }
+
+            const item = document.createElement("li");
+            item.textContent =
+                "You: " + playerMove +
+                " | AI: " + aiMove +
+                " | " + message;
+
+            historyList.prepend(item);
+        }
+
+        // =====================================
+        // 9. DISPLAY THE Q-TABLE
+        // =====================================
+
+        function renderQTable() {
+            const tableBody = document.getElementById("qTableBody");
+            tableBody.innerHTML = "";
+
+            for (const state of Object.keys(qTable)) {
+                const row = document.createElement("tr");
+
+                const stateCell = document.createElement("td");
+                stateCell.textContent = state.replace("_", " → ");
+                row.appendChild(stateCell);
+
+                for (const move of MOVES) {
+                    const cell = document.createElement("td");
+                    cell.textContent = qTable[state][move].toFixed(3);
+                    row.appendChild(cell);
+                }
+
+                tableBody.appendChild(row);
+            }
+        }
+
+        // =====================================
+        // 10. RESET GAME AND LEARNING AGENT
+        // =====================================
+
+        function resetGame() {
+            playerScore = 0;
+            aiScore = 0;
+            drawScore = 0;
+
+            playerHistory = [];
+            epsilon = 1.0;
+            learningUpdates = 0;
+
+            initializeQTable();
+            updateScoreboard();
+
+            document.getElementById("result").textContent =
+                "Make your first move to begin!";
+
+            document.getElementById("prediction").textContent =
+                "Current state: Waiting for two player moves";
+
+            document.getElementById("learned").textContent =
+                "Moves observed: 0";
+
+            document.getElementById("epsilonValue").textContent = "1.000";
+            document.getElementById("updateCount").textContent = "0";
+            document.getElementById("decisionType").textContent = "Not started";
+            document.getElementById("lastReward").textContent = "—";
+
+            document.getElementById("history").innerHTML =
+                "<li>Your matches will appear here.</li>";
+
+            renderQTable();
+
+            console.log("Game and Q-Learning agent reset.");
+        }
+
+        // Initialize the table on page load.
+        initializeQTable();
+        renderQTable();
+        console.log("Q-Learning Rock Paper Scissors game loaded.");
+    </script>
+</body>
+</html>
