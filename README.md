@@ -111,7 +111,7 @@ If CSS and JavaScript are stored in separate files, include them in the project 
 
 ## 👩‍💻 Author
 
-**Your Name**
+Kalpana BT
 
 Department of Information Science and Engineering
 
